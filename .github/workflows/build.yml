@@ -1,0 +1,29 @@
+# Положите этот файл в репозиторий по пути .github/workflows/build.yml
+name: Build EXE
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Подготовить Tesseract (rus + eng)
+        shell: pwsh
+        run: |
+          choco install tesseract --no-progress -y
+          Copy-Item "C:\Program Files\Tesseract-OCR" -Destination tesseract -Recurse
+          Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata" -OutFile "tesseract/tessdata/rus.traineddata"
+          if (-not (Test-Path "tesseract/tessdata/eng.traineddata")) {
+            Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata" -OutFile "tesseract/tessdata/eng.traineddata"
+          }
+      - name: Сборка
+        run: pyinstaller --noconfirm --windowed --name PDFAnalyzer --collect-all tkinterdnd2 --add-data "tesseract;tesseract" app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDFAnalyzer
+          path: dist/PDFAnalyzer
